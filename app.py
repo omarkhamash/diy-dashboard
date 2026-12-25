@@ -11,7 +11,7 @@ from accounts import AccountError, Accounts
 from ai import AIError, Item, Project, make_project
 from look import paint
 from pictures import finished, guide_pictures
-from remember import forget_login, remember, remembered
+from remember import forget_login, remember, stored, unpack_login
 from saved import MAX_ADDRESS, pack, unpack
 
 st.set_page_config(page_title="My DIY dashboard", page_icon="🔨")
@@ -57,12 +57,19 @@ def open_dashboard(user):
 
 def log_in_again():
     """After a reload: logs in with the proof saved in the browser. Tried once per visit."""
-    proof = None if "tried" in st.session_state else remembered()
+    if "tried" in st.session_state:
+        return
+    text = stored()
+    if text is None:
+        st.caption("Opening your dashboard…")
+        st.stop()
     st.session_state.tried = True
+    proof = unpack_login(text)
     if not proof:
         return
     try:
         open_dashboard(accounts.resume(proof))
+        st.rerun()
     except AccountError as error:
         if error.refused:
             st.session_state.forget_login = True

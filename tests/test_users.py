@@ -21,7 +21,7 @@ OWNER = "owner@example.com"
 @pytest.fixture
 def server():
     fake = FakeSupabase()
-    with patch("accounts.requests.request", fake.request):
+    with patch("accounts.requests.request", fake.request), patch("remember.stored", lambda: ""):
         yield fake
 
 
@@ -128,9 +128,9 @@ def test_an_old_login_is_renewed(server):
 
 
 def saved_login(who, **changes):
-    """The cookie a browser would have after a login."""
+    """What the browser has saved after a login."""
     proof = {"token": f"token-{who}", "refresh": f"refresh-{who}", "ends": time.time() + 3600, **changes}
-    return patch("remember.cookie", lambda: base64.urlsafe_b64encode(json.dumps(proof).encode()).decode())
+    return patch("remember.stored", lambda: base64.urlsafe_b64encode(json.dumps(proof).encode()).decode())
 
 
 def test_a_reload_keeps_the_user_logged_in(server):
@@ -154,16 +154,16 @@ def test_log_out_also_forgets_the_saved_login(server):
         assert not visit().selectbox
 
 
-def test_the_cookie_cannot_claim_to_be_the_owner(server):
+def test_the_saved_login_cannot_claim_to_be_the_owner(server):
     create(OWNER)
     create("other@example.com")
     with saved_login("other@example.com", email=OWNER, id=f"id-{OWNER}"):
         assert not visit().selectbox
 
 
-def test_a_broken_cookie_or_no_connection_shows_the_login_page(server):
+def test_a_broken_saved_login_or_no_connection_shows_the_login_page(server):
     create(OWNER)
-    with patch("remember.cookie", lambda: "nonsense"):
+    with patch("remember.stored", lambda: "nonsense"):
         assert button(visit(), "Log in")
     server.down = True
     with saved_login(OWNER):

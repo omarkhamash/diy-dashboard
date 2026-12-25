@@ -250,7 +250,7 @@ with overview:
             st.markdown("\n".join(f"- {plain(text)}" for text in selected[key]))
 
     if made_by_ai:
-        st.caption("Made by AI. Check the measurements and safety yourself before you cut or build.")
+        st.caption("Check the measurements and safety yourself before you cut or build.")
         if ready:
             with st.form("change", clear_on_submit=True):
                 change = st.text_input(
@@ -269,7 +269,7 @@ with overview:
 
 with shopping:
     if made_by_ai:
-        st.caption("Prices and stores are estimates from the AI. The links search the web for the item.")
+        st.caption("Prices and stores are estimates. The links search the web for the item.")
     stores = list(dict.fromkeys(item["store"] for item in items))
     for store in stores:
         st.subheader("Other stores" if store == "Other" else store)

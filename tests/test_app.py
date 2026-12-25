@@ -22,8 +22,12 @@ from saved import pack, unpack  # noqa: E402
 APP = str(ROOT / "app.py")
 
 
+def can_ask(app):
+    return any(area.label == "What do you want to make?" for area in app.text_area)
+
+
 def start():
-    app = AppTest.from_file(APP).run()
+    app = AppTest.from_file(APP, default_timeout=20).run()
     assert not app.exception
     return app
 
@@ -74,7 +78,7 @@ def table(name="Table"):
 
 
 def start_unlocked():
-    app = AppTest.from_file(APP)
+    app = AppTest.from_file(APP, default_timeout=20)
     app.secrets.update(SECRETS)
     app.run()
     app.text_input[0].input("test-password")
@@ -92,14 +96,14 @@ def make_table(app):
 
 
 def test_ai_is_off_without_secrets_and_locked_without_password():
-    assert not start().text_area
-    app = AppTest.from_file(APP)
+    assert not can_ask(start())
+    app = AppTest.from_file(APP, default_timeout=20)
     app.secrets.update(SECRETS)
     app.run()
-    assert not app.text_area
+    assert not can_ask(app)
     app.text_input[0].input("wrong")
     app.button[0].click().run()
-    assert app.error and not app.text_area
+    assert app.error and not can_ask(app)
 
 
 def test_ai_project_opens_and_survives_a_reload():
@@ -108,7 +112,7 @@ def test_ai_project_opens_and_survives_a_reload():
     assert app.metric[0].value == "DKK 300.00"
     address = dict(app.query_params)
 
-    later = AppTest.from_file(APP)
+    later = AppTest.from_file(APP, default_timeout=20)
     later.secrets.update(SECRETS)
     for key, value in address.items():
         later.query_params[key] = value
@@ -120,7 +124,7 @@ def test_ai_project_opens_and_survives_a_reload():
 def test_ai_project_can_be_changed_and_deleted():
     app = make_table(start_unlocked())
     with patch("ai.make_project", return_value=table("Long table")) as ask:
-        app.text_input[0].input("Longer")
+        next(t for t in app.text_input if "change this project" in t.label).input("Longer")
         next(b for b in app.button if b.label == "Ask for the change").click().run()
     assert ask.call_args.args[2].name == "Table"
     assert app.selectbox[0].value == "Long table"

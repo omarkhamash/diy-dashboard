@@ -7,48 +7,109 @@ from urllib.parse import quote_plus
 
 import streamlit as st
 
-from ai import AIError, make_project
+from accounts import AccountError, Accounts
+from ai import AIError, Item, Project, make_project
 from pictures import finished, guide_pictures
 from saved import MAX_ADDRESS, pack, unpack
 
 st.set_page_config(page_title="My DIY dashboard", page_icon="🔨")
 
 
+STORES = ["Bauhaus", "Silvan", "Harald Nyborg", "Jem & Fix", "IKEA", "Other"]
+
 # --- Data: read from a file, never changed by a visitor ---
 projects = json.loads((Path(__file__).parent / "data.json").read_text(encoding="utf-8"))
 
 
-# --- State: each visitor's ticks live in the web address (?done=...) ---
-def done_keys():
-    return st.query_params.get_all("done")
+# --- Settings that must stay out of GitHub ---
+def secret(name):
+    try:
+        return str(st.secrets.get(name, ""))
+    except FileNotFoundError:
+        return ""
 
 
-def toggle(key):
-    """Runs when a checkbox is clicked. Adds or removes its key in the address."""
-    done = done_keys()
-    if key in done:
-        done.remove(key)
-    else:
-        done.append(key)
-    st.query_params["done"] = done
+# --- Users: with Supabase set up, everyone must log in and sees only their own projects ---
+# Without it, ticks and projects live in the web address (?done=... and ?ai=...).
+users_on = bool(secret("SUPABASE_URL") or secret("SUPABASE_KEY"))
+accounts = Accounts(secret("SUPABASE_URL"), secret("SUPABASE_KEY"))
 
 
-def tick(label, key):
-    """Shows one checkbox that remembers its value in the address."""
-    return st.checkbox(plain(label), value=key in done_keys(), key=key, on_change=toggle, args=(key,))
-
-
-# --- State: AI projects also live in the address (?ai=...) ---
-if "mine" not in st.session_state:
+def read_address():
+    """Returns (ticks, projects) from the web address."""
     found = [unpack(text) for text in st.query_params.get_all("ai")]
-    st.session_state.mine = dict(pair for pair in found if pair)
-mine = st.session_state.mine
+    return st.query_params.get_all("done"), dict(pair for pair in found if pair)
 
 
-def save_mine():
-    """Writes the AI projects to the address, newest first, as long as there is room."""
+def open_dashboard(user):
+    """Gets the user's saved ticks and projects. A new user keeps what was in the address."""
+    saved = accounts.load(user)
+    st.session_state.done, st.session_state.mine = saved or read_address()
+    st.session_state.user = user
+    if saved is None:
+        save()
+    st.query_params.clear()
+
+
+def log_out():
+    accounts.log_out(st.session_state.user)
+    st.session_state.clear()
+    st.query_params.clear()
+
+
+def login_page():
+    st.write("Log in to see your projects, or create a user to start your own.")
+    log_in_tab, create_tab = st.tabs(["Log in", "Create user"])
+    with log_in_tab, st.form("log_in"):
+        email = st.text_input("Email", autocomplete="email")
+        password = st.text_input("Password", type="password", autocomplete="current-password")
+        if st.form_submit_button("Log in", type="primary"):
+            enter(accounts.log_in, email, password)
+    with create_tab, st.form("create_user"):
+        email = st.text_input("Email", autocomplete="email")
+        password = st.text_input(
+            "Choose a password", type="password", autocomplete="new-password", help="At least 8 characters."
+        )
+        if st.form_submit_button("Create user", type="primary"):
+            if len(password) < 8:
+                st.error("The password must have at least 8 characters.")
+            else:
+                enter(accounts.sign_up, email, password)
+
+
+def enter(how, email, password):
+    """Logs in or creates a user, and opens the dashboard."""
+    if not email.strip() or not password:
+        st.error("Write your email and password.")
+        return
+    try:
+        user = how(email.strip(), password)
+        if user:
+            open_dashboard(user)
+    except AccountError as error:
+        st.error(str(error))
+        return
+    if user:
+        st.rerun()
+    st.success("Almost done. Confirm your email with the link we sent you, and then log in.")
+
+
+# --- State: which boxes are ticked, and the visitor's own projects ---
+def done_keys():
+    return st.session_state.done
+
+
+def save():
+    """Saves to the user's account, or to the web address when there are no users."""
+    st.session_state.problem = ""
+    if users_on:
+        try:
+            accounts.save(st.session_state.user, st.session_state.done, st.session_state.mine)
+        except AccountError as error:
+            st.session_state.problem = f"Your last change is not saved. {error}"
+        return
     texts, unsaved, room = [], [], MAX_ADDRESS
-    for project_id, project in reversed(mine.items()):
+    for project_id, project in reversed(st.session_state.mine.items()):
         text = pack(project_id, project)
         if len(text) <= room:
             texts.insert(0, text)
@@ -56,17 +117,40 @@ def save_mine():
         else:
             unsaved.append(project.name)
     st.query_params["ai"] = texts
-    st.session_state.unsaved = unsaved
+    st.query_params["done"] = st.session_state.done
+    if unsaved:
+        st.session_state.problem = (
+            f"No room in the web address for: {', '.join(unsaved)}. "
+            "Download it, or delete another project, before you close the page."
+        )
+
+
+def toggle(key):
+    """Runs when a checkbox is clicked."""
+    done = done_keys()
+    if key in done:
+        done.remove(key)
+    else:
+        done.append(key)
+    save()
+
+
+def tick(label, key):
+    """Shows one checkbox that remembers its value."""
+    return st.checkbox(plain(label), value=key in done_keys(), key=key, on_change=toggle, args=(key,))
 
 
 def forget(project_id):
-    """Removes an AI project and its ticks."""
+    """Removes one of the visitor's projects and its ticks."""
     mine.pop(project_id, None)
-    st.query_params["done"] = [key for key in done_keys() if not key.startswith(f"{project_id}-")]
+    st.session_state.done = [key for key in done_keys() if not key.startswith(f"{project_id}-")]
 
 
-def keep(project, replaces=None):
-    """Adds a new AI project, or puts a changed one in place of the old, and opens it."""
+def keep(project, kind="ai", replaces=None):
+    """Adds a new project, or puts a changed one in place of the old, and opens it.
+
+    The id starts with the kind: ai for HandyAId, own for projects typed in by hand.
+    """
     if replaces:
         forget(replaces)
     taken = [other["name"] for other in projects] + [other.name for other in mine.values()]
@@ -74,15 +158,31 @@ def keep(project, replaces=None):
     while project.name in taken:
         project.name = f"{name} ({number})"
         number += 1
-    mine[f"ai{secrets.token_hex(3)}"] = project
-    save_mine()
+    mine[f"{kind}{secrets.token_hex(3)}"] = project
+    save()
     st.session_state.open_next = project.name
 
 
 def delete(project_id):
     """Runs when the delete button is clicked."""
     forget(project_id)
-    save_mine()
+    save()
+
+
+# --- Who is here? ---
+if users_on and "user" not in st.session_state:
+    st.title("My DIY dashboard")
+    login_page()
+    st.stop()
+
+if users_on:
+    # The projects in the file belong to the owner.
+    owner = secret("OWNER_EMAIL").strip().lower()
+    if st.session_state.user["email"].lower() != owner:
+        projects = []
+elif "mine" not in st.session_state:
+    st.session_state.done, st.session_state.mine = read_address()
+mine = st.session_state.mine
 
 
 # --- Small helpers ---
@@ -100,6 +200,9 @@ def dkk(amount):
 
 def checklist(texts, prefix, pictures=None):
     """Shows a list of steps with a progress bar on top, and a picture under each step that has one."""
+    if not texts:
+        st.caption("Nothing here for this project.")
+        return
     keys = [f"{prefix}-{number}" for number in range(len(texts))]
     finished = [key for key in keys if key in done_keys()]
     st.progress(len(finished) / len(texts), text=f"{len(finished)} of {len(texts)} done")
@@ -137,13 +240,6 @@ def as_text(project, items):
 
 
 # --- The AI needs an API key and a password, so strangers cannot spend the credits ---
-def secret(name):
-    try:
-        return st.secrets.get(name, "")
-    except FileNotFoundError:
-        return ""
-
-
 def ai_ready():
     """True when the AI can be used. Otherwise shows what is missing."""
     if not (secret("ANTHROPIC_API_KEY") and secret("AI_PASSWORD")):
@@ -177,8 +273,69 @@ def ask_ai(wish, project_id=None):
     st.rerun()
 
 
+# --- Projects typed in by hand ---
+def own_project_form():
+    form = st.session_state.get("form_number", 0)  # A new number gives an empty form.
+    with st.form("own", border=False):
+        name = st.text_input("Name of the project", max_chars=80, key=f"own_name_{form}")
+        description = st.text_input("Short description", max_chars=300, key=f"own_description_{form}")
+        st.write("Shopping list")
+        rows = st.data_editor(
+            [{"Item": "", "Quantity": 1, "Price each (DKK)": 0.0, "Store": ""}],
+            num_rows="dynamic",
+            width="stretch",
+            key=f"own_items_{form}",
+            column_config={
+                "Quantity": st.column_config.NumberColumn(min_value=1, step=1, default=1),
+                "Price each (DKK)": st.column_config.NumberColumn(min_value=0, default=0.0),
+                "Store": st.column_config.SelectboxColumn(options=STORES),
+            },
+        )
+        steps = st.text_area("Steps, one on each line", max_chars=5000, key=f"own_steps_{form}")
+        checks = st.text_area("Safety checks, one on each line", max_chars=2000, key=f"own_checks_{form}")
+        if st.form_submit_button("Save project", type="primary"):
+            add_own_project(name, description, rows, steps, checks)
+
+
+def filled(value, otherwise):
+    """An empty cell in the table is None, "" or NaN (the only value that is not equal to itself)."""
+    return otherwise if value is None or value == "" or value != value else value
+
+
+def add_own_project(name, description, rows, steps, checks):
+    guide_lines = [line.strip() for line in steps.splitlines() if line.strip()]
+    if not name.strip() or not guide_lines:
+        st.warning("Write a name and at least one step.")
+        return
+    bought = [
+        Item(
+            name=str(row["Item"]).strip(), unit="pcs", quantity=int(filled(row["Quantity"], 1)),
+            price=float(filled(row["Price each (DKK)"], 0)), store=filled(row["Store"], "Other"), note="",
+        )
+        for row in rows if str(filled(row["Item"], "")).strip()
+    ]
+    keep(
+        Project(
+            possible=True, message="", name=name.strip(), description=description.strip(), warning="",
+            difficulty="Medium", hours=0, tools=[], items=bought, cut_list=[], guide=guide_lines, parts=[],
+            pictures=[], safety=[line.strip() for line in checks.splitlines() if line.strip()],
+        ),
+        kind="own",
+    )
+    st.session_state.form_number = st.session_state.get("form_number", 0) + 1
+    st.rerun()
+
+
 # --- Page ---
 st.title("My DIY dashboard")
+
+if users_on:
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.caption(f"Logged in as {plain(st.session_state.user['email'])}")
+        st.button("Log out", on_click=log_out)
+
+if st.session_state.get("problem"):
+    st.warning(plain(st.session_state.problem))
 
 with st.container(border=True):
     st.subheader("🤖 HandyAId")
@@ -195,15 +352,14 @@ with st.container(border=True):
             if st.form_submit_button("Ask HandyAId", type="primary"):
                 ask_ai(wish)
 
-if st.session_state.get("unsaved"):
-    st.warning(
-        "No room in the web address for: "
-        + plain(", ".join(st.session_state.unsaved))
-        + ". Download it, or delete another HandyAId project, before you close the page."
-    )
+with st.expander("Make a project yourself", icon=":material/edit:"):
+    own_project_form()
 
-# AI projects get the same shape as the ones from the file.
+# The visitor's projects get the same shape as the ones from the file.
 everything = projects + [{"id": key, **project.model_dump()} for key, project in mine.items()]
+if not everything:
+    st.info("You have no projects yet. Make your first one above.")
+    st.stop()
 names = [project["name"] for project in everything]
 if "open_next" in st.session_state:  # A project the AI just made.
     st.session_state.project = st.session_state.pop("open_next")
@@ -214,7 +370,8 @@ if st.session_state.get("project") not in names:
 choice = st.selectbox("Choose project", names, key="project")
 selected = everything[names.index(choice)]
 st.query_params["project"] = selected["id"]
-made_by_ai = selected["id"] in mine
+is_mine = selected["id"] in mine
+made_by_ai = is_mine and selected["id"].startswith("ai")
 items = selected["items"]
 
 # An item without a quantity is not part of the total yet.
@@ -271,10 +428,12 @@ with overview:
         st.download_button(
             "Download as text", as_text(selected, items), file_name="diy-project.txt", icon=":material/download:"
         )
-        if made_by_ai:
+        if is_mine:
             st.button("Delete project", icon=":material/delete:", on_click=delete, args=(selected["id"],))
 
 with shopping:
+    if not items:
+        st.caption("Nothing to buy for this project.")
     if made_by_ai:
         st.caption("Prices and stores are estimates. The links search the web for the item.")
     stores = list(dict.fromkeys(item["store"] for item in items))
@@ -285,7 +444,7 @@ with shopping:
                 continue
             with st.container(border=True):
                 tick(item["name"], f"{selected['id']}-item-{number}")
-                link = "Search" if made_by_ai else "Open in store"
+                link = "Search" if is_mine else "Open in store"
                 st.caption(
                     f"{plain(amount_text(item))} · {dkk(item['price'])} per {plain(item['unit'])}"
                     f" · [{link}]({shop_link(item)})"
@@ -307,4 +466,7 @@ with safety:
     checklist(selected["safety"], f"{selected['id']}-safety")
 
 st.divider()
-st.caption("Your ticks and HandyAId projects are saved in the web address. Bookmark the page to keep them.")
+if users_on:
+    st.caption("Your ticks and projects are saved to your user. Only you can see them here.")
+else:
+    st.caption("Your ticks and projects are saved in the web address. Bookmark the page to keep them.")

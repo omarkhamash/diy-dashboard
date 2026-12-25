@@ -1,4 +1,4 @@
-"""Packs AI projects into short text, so they can live in the web address."""
+"""Packs a visitor's projects into short text, so they can live in the web address."""
 import base64
 import binascii
 import json
@@ -20,7 +20,7 @@ def pack(project_id, project):
 def unpack(text):
     """Returns (id, project), or None if the text is damaged."""
     project_id, _, data = text.partition(".")
-    if not project_id.startswith("ai") or not project_id.isalnum():
+    if not project_id.startswith(("ai", "own")) or not project_id.isalnum():
         return None
     try:
         packed = base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))

@@ -9,10 +9,13 @@ import streamlit as st
 
 from accounts import AccountError, Accounts
 from ai import AIError, Item, Project, make_project
+from look import paint
 from pictures import finished, guide_pictures
+from remember import forget_login, remember, remembered
 from saved import MAX_ADDRESS, pack, unpack
 
 st.set_page_config(page_title="My DIY dashboard", page_icon="🔨")
+paint()
 
 
 STORES = ["Bauhaus", "Silvan", "Harald Nyborg", "Jem & Fix", "IKEA", "Other"]
@@ -48,12 +51,29 @@ def open_dashboard(user):
     st.session_state.user = user
     if saved is None:
         save()
-    st.query_params.clear()
+    for name in ("done", "ai"):
+        st.query_params.pop(name, None)
+
+
+def log_in_again():
+    """After a reload: logs in with the proof saved in the browser. Tried once per visit."""
+    proof = None if "tried" in st.session_state else remembered()
+    st.session_state.tried = True
+    if not proof:
+        return
+    try:
+        open_dashboard(accounts.resume(proof))
+    except AccountError as error:
+        if error.refused:
+            st.session_state.forget_login = True
+        else:
+            st.error(str(error))
 
 
 def log_out():
     accounts.log_out(st.session_state.user)
     st.session_state.clear()
+    st.session_state.tried = st.session_state.forget_login = True
     st.query_params.clear()
 
 
@@ -171,11 +191,17 @@ def delete(project_id):
 
 # --- Who is here? ---
 if users_on and "user" not in st.session_state:
+    log_in_again()
+
+if users_on and "user" not in st.session_state:
+    if st.session_state.get("forget_login"):
+        forget_login()
     st.title("My DIY dashboard")
     login_page()
     st.stop()
 
 if users_on:
+    remember(st.session_state.user)
     # The projects in the file belong to the owner.
     owner = secret("OWNER_EMAIL").strip().lower()
     if st.session_state.user["email"].lower() != owner:
@@ -198,6 +224,11 @@ def dkk(amount):
     return f"DKK {amount:,.2f}"
 
 
+def card(key):
+    """The name of a card. look.py makes the finished ones green."""
+    return f"{'carddone' if key in done_keys() else 'card'}-{key}"
+
+
 def checklist(texts, prefix, pictures=None):
     """Shows a list of steps with a progress bar on top, and a picture under each step that has one."""
     if not texts:
@@ -207,7 +238,7 @@ def checklist(texts, prefix, pictures=None):
     finished = [key for key in keys if key in done_keys()]
     st.progress(len(finished) / len(texts), text=f"{len(finished)} of {len(texts)} done")
     for number, (text, key) in enumerate(zip(texts, keys), start=1):
-        with st.container(border=True):
+        with st.container(border=True, key=card(key)):
             tick(f"{number}. {text}", key)
             if pictures and pictures[number - 1]:
                 drawing, labels = pictures[number - 1]
@@ -337,7 +368,7 @@ if users_on:
 if st.session_state.get("problem"):
     st.warning(plain(st.session_state.problem))
 
-with st.container(border=True):
+with st.container(border=True, key="handyaid"):
     st.subheader("🤖 HandyAId")
     st.write("Your AI helper for DIY. Tell HandyAId what you want to make, and it writes the shopping list and a guide with pictures.")
     ready = ai_ready()
@@ -384,12 +415,17 @@ for number, item in enumerate(items):
 steps_done = sum(f"{selected['id']}-guide-{n}" in done_keys() for n in range(len(selected["guide"])))
 safety_done = sum(f"{selected['id']}-safety-{n}" in done_keys() for n in range(len(selected["safety"])))
 
+numbers = [
+    ("money", "Left to buy", dkk(missing), "Items without a fixed quantity are not included."),
+    ("steps", "Guide steps", f"{steps_done} of {len(selected['guide'])}", None),
+    ("safety", "Safety checks", f"{safety_done} of {len(selected['safety'])}", None),
+]
 with st.container(horizontal=True):
-    st.metric("Left to buy", dkk(missing), border=True, help="Items without a fixed quantity are not included.")
-    st.metric("Guide steps", f"{steps_done} of {len(selected['guide'])}", border=True)
-    st.metric("Safety checks", f"{safety_done} of {len(selected['safety'])}", border=True)
+    for key, label, value, explanation in numbers:
+        with st.container(key=key, width="stretch"):
+            st.metric(label, value, border=True, help=explanation)
 
-overview, shopping, guide, safety = st.tabs(["Overview", "Shopping", "Guide", "Safety"])
+overview, shopping, guide, safety = st.tabs(["📋 Overview", "🛒 Shopping", "🔨 Guide", "🦺 Safety"])
 
 with overview:
     st.write(plain(selected["description"]))
@@ -442,7 +478,7 @@ with shopping:
         for number, item in enumerate(items):
             if item["store"] != store:
                 continue
-            with st.container(border=True):
+            with st.container(border=True, key=card(f"{selected['id']}-item-{number}")):
                 tick(item["name"], f"{selected['id']}-item-{number}")
                 link = "Search" if is_mine else "Open in store"
                 st.caption(
@@ -455,9 +491,10 @@ with shopping:
 with guide:
     pictures = guide_pictures(selected)
     if any(pictures):
-        st.caption("The green parts are the ones you work on in that step. Drawings are simplified.")
+        note = "The green parts are the ones you work on in that step."
         if selected.get("example_sizes"):
-            st.caption("These drawings show the idea, not exact measurements. Measure your own project.")
+            note += " The drawings show the idea, not exact measurements, so measure your own project."
+        st.info(note)
     elif made_by_ai:
         st.caption("This project was made before HandyAId could draw. Ask for a change to get pictures.")
     checklist(selected["guide"], f"{selected['id']}-guide", pictures)

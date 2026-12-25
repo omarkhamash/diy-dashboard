@@ -23,6 +23,10 @@ MESSAGES = {
 class AccountError(Exception):
     """Something went wrong. The text can be shown to the visitor."""
 
+    def __init__(self, text, refused=False):
+        super().__init__(text)
+        self.refused = refused  # True when Supabase said no, False when it could not be reached.
+
 
 class Accounts:
     def __init__(self, url, key):
@@ -43,7 +47,10 @@ class Accounts:
             data = None
         if not answer.ok:
             code = data.get("error_code") or data.get("code") if isinstance(data, dict) else ""
-            raise AccountError(MESSAGES.get(code, "The user database could not do that. Try again in a moment."))
+            raise AccountError(
+                MESSAGES.get(code, "The user database could not do that. Try again in a moment."),
+                refused=answer.status_code in (400, 401, 403),
+            )
         return data
 
     def sign_up(self, email, password):
@@ -54,6 +61,12 @@ class Accounts:
     def log_in(self, email, password):
         login = {"email": email, "password": password}
         return self.session(self.call("POST", "/auth/v1/token?grant_type=password", json=login))
+
+    def resume(self, proof):
+        """Logs in again with the proof saved in the browser. Supabase says who the user is."""
+        session = dict(proof)
+        user = self.call("GET", "/auth/v1/user", token=self.token(session))
+        return {**session, "id": user["id"], "email": user["email"]}
 
     def log_out(self, session):
         try:
@@ -79,7 +92,7 @@ class Accounts:
                     "POST", "/auth/v1/token?grant_type=refresh_token", json={"refresh_token": session["refresh"]}
                 )
             except AccountError as error:
-                raise AccountError("You have been logged out. Log out and in again to save.") from error
+                raise AccountError("You have been logged out. Log out and in again to save.", error.refused) from error
             session.update(self.session(data))
         return session["token"]
 

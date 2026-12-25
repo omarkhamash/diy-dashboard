@@ -75,6 +75,8 @@ python -m pytest
 | `app.py` | The page and its logic |
 | `ai.py` | Asks Claude for a project and checks the answer |
 | `pictures.py` | Draws a picture for each guide step from the sizes of the parts |
+| `remember.py` | Keeps a user logged in after a reload |
+| `look.py` | Colors and contrast |
 | `accounts.py` | Logs users in and saves their projects in Supabase |
 | `supabase.sql` | Makes the table, and the rules that keep users apart |
 | `saved.py` | Packs projects into the web address when users are off |

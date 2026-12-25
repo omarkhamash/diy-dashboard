@@ -6,7 +6,7 @@ import requests
 
 class FakeSupabase:
     def __init__(self):
-        self.passwords, self.rows, self.down = {}, {}, False
+        self.passwords, self.rows, self.down, self.ended = {}, {}, False, set()
 
     def answer(self, status, data=None):
         reply = requests.Response()
@@ -35,9 +35,14 @@ class FakeSupabase:
             return self.session(json["email"])
         if "grant_type=refresh_token" in url:
             return self.session(json["refresh_token"].removeprefix("refresh-"))
-        if "/logout" in url:
-            return self.answer(204)
         me = headers["Authorization"].removeprefix("Bearer token-")
+        if "/logout" in url:
+            self.ended.add(me)
+            return self.answer(204)
+        if "/auth/v1/user" in url:
+            if me not in self.passwords or me in self.ended:
+                return self.answer(403, {"error_code": "bad_jwt"})
+            return self.answer(200, {"id": f"id-{me}", "email": me})
         if method == "GET":
             return self.answer(200, [self.rows[me]] if me in self.rows else [])
         assert json["user_id"] == f"id-{me}"

@@ -2,9 +2,11 @@
 from typing import Literal
 
 import anthropic
+import httpx2
 from pydantic import BaseModel, ValidationError
 
 MODEL = "claude-opus-5-6"
+MAX_TOKENS = 64000  # Room for the thinking and a big project. Only what is used costs money.
 
 INSTRUCTIONS = """You plan DIY projects for a hobby builder in Denmark who has basic tools.
 You get a wish, or an existing project and a change to make to it. Return the full project.
@@ -71,6 +73,39 @@ class AIError(Exception):
     """Something went wrong. The text can be shown to the visitor."""
 
 
+def ask(client, question):
+    """Sends the question. Returns the project, or None if the answer does not have the right format."""
+    # The answer is streamed, because a big project takes minutes to write.
+    with client.beta.messages.stream(
+        model=MODEL,
+        max_tokens=MAX_TOKENS,
+        system=INSTRUCTIONS,
+        messages=[{"role": "user", "content": question}],
+        output_config={
+            "effort": "medium",
+            "format": {"type": "json_schema", "schema": anthropic.transform_schema(Project)},
+        },
+        # If the model declines by mistake, another Claude model tries.
+        betas=["server-side-fallback-2026-07-01"],
+        fallbacks="default",
+    ) as stream:
+        answer = stream.get_final_message()
+
+    # Shown in the app's log. It tells why an answer failed, and never what the builder wrote.
+    print(f"HandyAId: stopped with {answer.stop_reason} after {answer.usage.output_tokens} tokens")
+    if answer.stop_reason == "max_tokens":
+        raise AIError("That project is too big for one plan. Split it up, and ask for one part at a time.")
+    if answer.stop_reason == "refusal":
+        raise AIError("HandyAId will not help with that. Try to describe it differently.")
+    texts = [block.text for block in answer.content if block.type == "text"]
+    if answer.stop_reason != "end_turn" or not texts:
+        return None
+    try:
+        return Project.model_validate_json(texts[-1])
+    except ValidationError:
+        return None
+
+
 def make_project(api_key, wish, current=None):
     """Asks Claude for a project. Give the current project to change it instead."""
     if current is None:
@@ -80,17 +115,7 @@ def make_project(api_key, wish, current=None):
 
     client = anthropic.Anthropic(api_key=api_key, timeout=300, max_retries=1)
     try:
-        answer = client.beta.messages.parse(
-            model=MODEL,
-            max_tokens=16000,
-            system=INSTRUCTIONS,
-            messages=[{"role": "user", "content": question}],
-            output_config={"effort": "medium"},
-            output_format=Project,
-            # If the model declines by mistake, another Claude model tries.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
+        project = ask(client, question) or ask(client, question)  # One more try if the format is wrong.
     except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as error:
         raise AIError("The API key does not work. Check it in the app's secrets.") from error
     except anthropic.RateLimitError as error:
@@ -99,14 +124,11 @@ def make_project(api_key, wish, current=None):
         if "credit balance" in str(error):
             raise AIError("The Claude account has no credits left.") from error
         raise AIError("HandyAId could not answer right now. Try again in a moment.") from error
-    except anthropic.APIConnectionError as error:
+    except (anthropic.APIConnectionError, httpx2.HTTPError) as error:
         raise AIError("Could not reach HandyAId, or it took too long. Try again.") from error
-    except (ValidationError, ValueError) as error:
-        raise AIError("HandyAId gave an incomplete answer. Try again.") from error
 
-    project = answer.parsed_output
-    if answer.stop_reason != "end_turn" or project is None:
-        raise AIError("HandyAId did not finish the project. Try again or describe it differently.")
+    if project is None:
+        raise AIError("HandyAId's answer could not be read. Try again.")
     if not project.possible:
         raise AIError(project.message or "HandyAId could not make a project out of that.")
     if not (project.name.strip() and project.items and project.guide and project.safety):

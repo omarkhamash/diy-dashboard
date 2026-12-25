@@ -178,13 +178,32 @@ def test_strange_pictures_do_not_break_the_guide():
     assert len(boxes(project["parts"])) == 2
 
 
-def fake_client(answer):
-    """The real SDK, but the network answers with this instead."""
+def as_stream(answer):
+    """The message, sent in pieces like the real service does."""
+    start = {**answer, "content": [], "stop_reason": None}
+    events = [{"type": "message_start", "message": start}]
+    for index, block in enumerate(answer["content"]):
+        events += [
+            {"type": "content_block_start", "index": index, "content_block": {"type": "text", "text": ""}},
+            {"type": "content_block_delta", "index": index, "delta": {"type": "text_delta", "text": block["text"]}},
+            {"type": "content_block_stop", "index": index},
+        ]
+    events += [
+        {"type": "message_delta", "delta": {"stop_reason": answer["stop_reason"], "stop_sequence": None},
+         "usage": {"output_tokens": 1}},
+        {"type": "message_stop"},
+    ]
+    return "".join(f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in events)
+
+
+def fake_client(*answers):
+    """The real SDK, but the network gives these answers instead, and repeats the last one."""
     seen = []
 
     def reply(request):
         seen.append(json.loads(request.content))
-        return httpx2.Response(200, json=answer)
+        answer = answers[min(len(seen), len(answers)) - 1]
+        return httpx2.Response(200, text=as_stream(answer), headers={"content-type": "text/event-stream"})
 
     http = httpx2.Client(transport=httpx2.MockTransport(reply))
     client = anthropic.Anthropic(api_key="test-key", http_client=http)
@@ -207,15 +226,32 @@ def test_make_project_reads_the_answer():
     assert seen[0]["output_config"]["format"]["type"] == "json_schema"
 
 
-@pytest.mark.parametrize("answer", [
-    message("", "refusal"),
-    message('{"possible": tr', "max_tokens"),
-    message(table().model_copy(update={"possible": False, "message": "No"}).model_dump_json()),
+@pytest.mark.parametrize("answer, text, requests", [
+    (message("", "refusal"), "will not help", 1),
+    (message('{"possible": tr', "max_tokens"), "too big", 1),
+    (message(table().model_copy(update={"possible": False, "message": "No"}).model_dump_json()), "No", 1),
+    (message('{"possible": tr', "schema_enforcement_failed"), "could not be read", 2),
+    (message('{"possible": true}'), "could not be read", 2),
 ])
-def test_make_project_turns_bad_answers_into_errors(answer):
-    fake, _ = fake_client(answer)
-    with fake, pytest.raises(AIError):
+def test_make_project_turns_bad_answers_into_errors(answer, text, requests):
+    fake, seen = fake_client(answer)
+    with fake, pytest.raises(AIError, match=text):
         make_project("test-key", "a table")
+    assert len(seen) == requests
+
+
+def test_make_project_tries_once_more_when_the_format_is_wrong():
+    fake, seen = fake_client(message("", "schema_enforcement_failed"), message(table().model_dump_json()))
+    with fake:
+        assert make_project("test-key", "a table") == table()
+    assert len(seen) == 2
+
+
+def test_there_is_room_for_a_big_project():
+    fake, seen = fake_client(message(table().model_dump_json()))
+    with fake:
+        make_project("test-key", "a bunk bed with stairs and a slide")
+    assert seen[0]["max_tokens"] >= 64000 and seen[0]["stream"] is True
 
 
 def test_the_number_of_items_left_counts_down():
@@ -232,3 +268,17 @@ def test_the_number_of_items_left_counts_down():
     assert "1 item left" in shown()
     app.checkbox(key="bed-item-2").check().run()
     assert "All bought" in shown() and app.metric[0].value == "DKK 0.00"
+
+
+def test_a_connection_that_drops_halfway_gives_a_clear_error():
+    class Broken(httpx2.SyncByteStream):
+        def __iter__(self):
+            yield as_stream(message("half")).split("event: content_block_stop")[0].encode()
+            raise httpx2.ReadError("gone")
+
+    transport = httpx2.MockTransport(
+        lambda request: httpx2.Response(200, stream=Broken(), headers={"content-type": "text/event-stream"})
+    )
+    client = anthropic.Anthropic(api_key="test-key", http_client=httpx2.Client(transport=transport), max_retries=0)
+    with patch("ai.anthropic.Anthropic", return_value=client), pytest.raises(AIError, match="Could not reach"):
+        make_project("test-key", "a table")

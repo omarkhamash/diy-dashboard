@@ -84,6 +84,19 @@ def log_out():
     st.query_params.clear()
 
 
+def start_demo():
+    """Opens the projects in the file without a user. Nothing is saved, and HandyAId is off."""
+    st.session_state.clear()
+    st.session_state.demo = True
+    st.session_state.done, st.session_state.mine = [], {}
+    st.query_params["demo"] = "1"
+
+
+def leave_demo():
+    st.session_state.clear()
+    st.query_params.clear()
+
+
 def login_page():
     st.write("Log in to see your projects, or create a user to start your own.")
     log_in_tab, create_tab = st.tabs(["Log in", "Create user"])
@@ -102,6 +115,7 @@ def login_page():
                 st.error("The password must have at least 8 characters.")
             else:
                 enter(accounts.sign_up, email, password)
+    st.button("Try the demo without a user", on_click=start_demo)
 
 
 def enter(how, email, password):
@@ -129,6 +143,8 @@ def done_keys():
 def save():
     """Saves to the user's account, or to the web address when there are no users."""
     st.session_state.problem = ""
+    if demo:
+        return
     if users_on:
         try:
             accounts.save(st.session_state.user, st.session_state.done, st.session_state.mine)
@@ -197,17 +213,21 @@ def delete(project_id):
 
 
 # --- Who is here? ---
-if users_on and "user" not in st.session_state:
+if users_on and st.query_params.get("demo") and "user" not in st.session_state and "demo" not in st.session_state:
+    start_demo()
+demo = "demo" in st.session_state
+
+if users_on and not demo and "user" not in st.session_state:
     log_in_again()
 
-if users_on and "user" not in st.session_state:
+if users_on and not demo and "user" not in st.session_state:
     if st.session_state.get("forget_login"):
         forget_login()
     st.title("My DIY dashboard", anchor=False)
     login_page()
     st.stop()
 
-if users_on:
+if users_on and not demo:
     remember(st.session_state.user)
     # The projects in the file belong to the owner.
     owner = secret("OWNER_EMAIL").strip().lower()
@@ -280,6 +300,9 @@ def as_text(project, items):
 # --- The AI needs an API key and a password, so strangers cannot spend the credits ---
 def ai_ready():
     """True when the AI can be used. Otherwise shows what is missing."""
+    if demo:
+        st.caption("HandyAId is turned off in the demo, because each request costs money.")
+        return False
     if not (secret("ANTHROPIC_API_KEY") and secret("AI_PASSWORD")):
         st.caption("HandyAId, the AI helper, is not switched on yet. The README explains how.")
         return False
@@ -367,8 +390,13 @@ def add_own_project(name, description, rows, steps, checks):
 # --- Page ---
 with st.container(horizontal=True, vertical_alignment="center"):
     st.title("My DIY dashboard", anchor=False)
-    if users_on:
+    if demo:
+        st.button("Log in", on_click=leave_demo)
+    elif users_on:
         st.button("Log out", on_click=log_out, help=f"Logged in as {plain(st.session_state.user['email'])}")
+
+if demo:
+    st.caption("This is a demo. Try everything you like: your changes are gone when you close or reload the page.")
 
 if st.session_state.get("problem"):
     st.warning(plain(st.session_state.problem))
@@ -509,7 +537,9 @@ with safety:
     checklist(selected["safety"], f"{selected['id']}-safety")
 
 st.divider()
-if users_on:
+if demo:
+    st.caption("Nothing is saved in the demo. Create a user to keep your own projects.")
+elif users_on:
     st.caption("Your ticks and projects are saved to your user. Only you can see them here.")
 else:
     st.caption("Your ticks and projects are saved in the web address. Bookmark the page to keep them.")

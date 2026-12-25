@@ -4,9 +4,11 @@ A Streamlit app that keeps track of building projects at home. The user picks a 
 
 **Live app:** https://my-diy-dashboard.streamlit.app
 
+**Demo without a user:** https://my-diy-dashboard.streamlit.app/?demo=1
+
 The app sleeps when nobody uses it. Click "Yes, get this app back up!" to wake it.
 
-![The guide tab with a progress bar and two finished steps](docs/screenshot.png)
+![The guide tab with a progress bar and a drawing of the first step](docs/screenshot.png)
 
 ## What it does
 
@@ -16,6 +18,7 @@ The app sleeps when nobody uses it. Click "Yes, get this app back up!" to wake i
 - Calculates the cost of the items that are not bought yet
 - Shows a step-by-step guide and a safety checklist with progress
 - Lets people create a user and see only their own projects, when users are switched on
+- Has a demo that anyone can try without a user (nothing is saved, and HandyAId is off)
 - Lets you type in a project by hand
 - Without users, keeps ticks and projects in the web address, so each visitor has a separate list
 - Downloads a project as text

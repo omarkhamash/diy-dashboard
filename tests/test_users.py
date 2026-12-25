@@ -169,3 +169,46 @@ def test_a_broken_saved_login_or_no_connection_shows_the_login_page(server):
     with saved_login(OWNER):
         app = visit()
         assert button(app, "Log in") and "Could not reach" in app.error[0].value
+
+
+def test_the_demo_works_without_a_user_and_saves_nothing(server):
+    create(OWNER)
+    before = json.dumps(server.rows)
+    app = visit({"demo": "1"})
+    assert app.selectbox[0].options == ["Floor bed", "Workbench"]
+    app.checkbox(key="bed-guide-0").check().run()
+    add_project(app, "Demo shelf")
+    assert app.selectbox[0].value == "Demo shelf"
+    assert json.dumps(server.rows) == before
+    assert visit({"demo": "1"}).checkbox(key="bed-guide-0").value is False
+    assert log_in(OWNER).checkbox(key="bed-guide-0").value is False
+
+
+def test_the_demo_never_opens_the_ai(server):
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20)
+    app.secrets.update({
+        "SUPABASE_URL": "https://x.test/", "SUPABASE_KEY": "public-key", "OWNER_EMAIL": OWNER,
+        "ANTHROPIC_API_KEY": "key", "AI_PASSWORD": "password",
+    })
+    app.query_params["demo"] = "1"
+    app.run()
+    assert not app.exception
+    assert not [b for b in app.button if "HandyAId" in b.label]
+
+
+def test_from_the_login_page_to_the_demo_and_back(server):
+    app = visit()
+    button(app, "Try the demo without a user").click().run()
+    assert not app.exception and app.selectbox
+    button(app, "Log in").click().run()
+    assert not app.exception and not app.selectbox
+    assert button(app, "Create user")
+
+
+def test_the_demo_link_does_not_use_a_saved_login(server):
+    create(OWNER).checkbox(key="bed-guide-0").check().run()
+    with saved_login(OWNER):
+        app = visit({"demo": "1"})
+        assert app.checkbox(key="bed-guide-0").value is False
+        button(app, "Log in").click().run()
+        assert app.checkbox(key="bed-guide-0").value is True

@@ -147,8 +147,8 @@ def ai_ready():
     if st.session_state.get("unlocked"):
         return True
     with st.form("unlock", border=False):
-        password = st.text_input("Password for the AI", type="password")
-        if st.form_submit_button("Unlock"):
+        password = st.text_input("Password to use the AI", type="password")
+        if st.form_submit_button("Unlock the AI"):
             if hmac.compare_digest(password.encode(), str(secret("AI_PASSWORD")).encode()):
                 st.session_state.unlocked = True
                 st.rerun()
@@ -163,7 +163,7 @@ def ask_ai(wish, project_id=None):
         st.warning("Write what you want first.")
         return
     try:
-        with st.spinner("Measuring, planning and writing the shopping list. This can take a minute…"):
+        with st.spinner("The AI is planning your project. This can take a minute…"):
             project = make_project(secret("ANTHROPIC_API_KEY"), wish.strip(), mine.get(project_id))
     except AIError as error:
         st.error(plain(str(error)))
@@ -177,17 +177,18 @@ st.title("My DIY dashboard")
 st.write("Plan it, buy it, build it.")
 
 with st.container(border=True):
-    st.subheader("✨ What do you want to make?")
+    st.subheader("🤖 AI project maker")
+    st.write("Tell the AI what you want to make. It writes the guide, shopping list and safety checks for you.")
     ready = ai_ready()
     if ready:
         with st.form("make", border=False):
             wish = st.text_area(
-                "Describe your project",
+                "What do you want to make?",
                 placeholder="I want to make a table for 4 people, in pine, for the balcony",
                 max_chars=1000,
                 height=90,
             )
-            if st.form_submit_button("Make my project", type="primary"):
+            if st.form_submit_button("Ask the AI", type="primary"):
                 ask_ai(wish)
 
 if st.session_state.get("unsaved"):
@@ -254,10 +255,10 @@ with overview:
         if ready:
             with st.form("change", clear_on_submit=True):
                 change = st.text_input(
-                    "Change this project", placeholder="Make it 20 cm longer and use oak", max_chars=500
+                    "🤖 Ask the AI to change this project", placeholder="Make it 20 cm longer and use oak", max_chars=500
                 )
                 st.caption("A changed project starts with no ticks.")
-                if st.form_submit_button("Change it"):
+                if st.form_submit_button("Ask for the change"):
                     ask_ai(change, selected["id"])
 
     with st.container(horizontal=True):

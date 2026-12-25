@@ -109,7 +109,7 @@ def test_ai_project_can_be_changed_and_deleted():
     app = make_table(start_unlocked())
     with patch("ai.make_project", return_value=table("Long table")) as ask:
         app.text_input[0].input("Longer")
-        next(b for b in app.button if b.label == "Change it").click().run()
+        next(b for b in app.button if b.label == "Ask for the change").click().run()
     assert ask.call_args.args[2].name == "Table"
     assert app.selectbox[0].value == "Long table"
     assert "Table" not in app.selectbox[0].options

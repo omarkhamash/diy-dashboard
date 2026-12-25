@@ -124,9 +124,17 @@ def draw(items, new=()):
             svg.append(shape(outline, "none", 'stroke="#1f6b4a" stroke-width="1.6" stroke-dasharray="5 4"'))
 
     marked = [box for box in items if box.id in new]
+    placed = []
     for number, group in enumerate(kinds(marked).values()):
-        box = max(group, key=lambda b: b.x + b.y + b.z)
-        cx, cy = at(box.x + box.w / 2, box.y + box.d / 2, box.z + (box.h if box.h <= box.w else box.h / 2))
+        nearest = sorted(group, key=lambda b: -(b.x + b.y + b.z))
+        spots = [
+            at(b.x + b.w * part, b.y + b.d * part, b.z + (b.h if b.h <= b.w else b.h / 2))
+            for part in (0.5, 0.3, 0.7) for b in nearest
+        ]
+        # The first spot where the letter does not cover another letter.
+        free = [(x, y) for x, y in spots if all((x - px) ** 2 + (y - py) ** 2 > 28 ** 2 for px, py in placed)]
+        cx, cy = (free or spots)[0]
+        placed.append((cx, cy))
         svg.append(
             f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="13" fill="#fff"/>'
             f'<text x="{cx:.1f}" y="{cy + 5:.1f}" font-family="sans-serif" font-size="15" font-weight="bold"'
@@ -143,10 +151,11 @@ def letter(number):
     return chr(ord("A") + number) if number < 26 else str(number + 1)
 
 
-def labels(items):
+def labels(items, with_sizes=True):
     """What the letters mean, for example 'A: 4 × Leg, 45 × 45 × 712 mm'."""
     return [
-        f"{letter(number)}: {len(group)} × {name}, {' × '.join(str(size) for size in sizes)} mm"
+        f"{letter(number)}: {len(group)} × {name}"
+        + (f", {' × '.join(str(size) for size in sizes)} mm" if with_sizes else "")
         for number, ((name, sizes), group) in enumerate(kinds(items).items())
     ]
 
@@ -158,7 +167,11 @@ def finished(project):
 
 
 def guide_pictures(project):
-    """One (drawing, labels) for each guide step, or None for a step without a picture."""
+    """One (drawing, labels) for each guide step, or None for a step without a picture.
+
+    The action is join (put in place), work (work on the parts) or show (show how they will sit).
+    """
+    with_sizes = not project.get("example_sizes")
     items = boxes(project.get("parts", []))
     joined, result = set(), []
     for step in project.get("pictures", [])[: len(project["guide"])]:
@@ -168,8 +181,10 @@ def guide_pictures(project):
             joined |= ids
         if not used:
             result.append(None)
+        elif step["action"] == "show":
+            result.append((draw(used, ids), labels(used, with_sizes)))
         elif ids <= joined:
-            result.append((draw([box for box in items if box.id in joined], ids), labels(used)))
+            result.append((draw([box for box in items if box.id in joined], ids), labels(used, with_sizes)))
         else:
-            result.append((draw(laid_out(used), ids), labels(used)))
+            result.append((draw(laid_out(used), ids), labels(used, with_sizes)))
     return result + [None] * (len(project["guide"]) - len(result))

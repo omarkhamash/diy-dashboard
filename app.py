@@ -297,6 +297,10 @@ with guide:
     pictures = guide_pictures(selected)
     if any(pictures):
         st.caption("The green parts are the ones you work on in that step. Drawings are simplified.")
+        if selected.get("example_sizes"):
+            st.caption("These drawings show the idea, not exact measurements. Measure your own project.")
+    elif made_by_ai:
+        st.caption("This project was made before HandyAId could draw. Ask for a change to get pictures.")
     checklist(selected["guide"], f"{selected['id']}-guide", pictures)
 
 with safety:

@@ -161,6 +161,11 @@ def test_each_guide_step_gets_a_picture():
     assert back_to_front(boxes(project["parts"]))[-1].id == "c"
 
 
+def test_every_project_in_the_file_has_a_picture_for_each_step():
+    for project in json.loads((ROOT / "data.json").read_text(encoding="utf-8")):
+        assert all(guide_pictures(project))
+
+
 def test_strange_pictures_do_not_break_the_guide():
     project = table().model_dump()
     project["pictures"] = [{"action": "join", "parts": ["nothing"]}]

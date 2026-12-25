@@ -1,13 +1,13 @@
 [
   {
     "id": "bed",
-    "name": "Gulvseng",
-    "description": "Gulvseng med tremmer til 120×200 madras",
+    "name": "Floor bed",
+    "description": "Floor bed with slats for a 120×200 mattress",
     "warning": "",
     "items": [
       {
-        "name": "Skruer",
-        "unit": "100 stk",
+        "name": "Screws",
+        "unit": "100 pcs",
         "quantity": 2,
         "price": 28.05,
         "store": "Bauhaus",
@@ -15,8 +15,8 @@
         "verified": false
       },
       {
-        "name": "Maling",
-        "unit": "5 liter",
+        "name": "Paint",
+        "unit": "5 litres",
         "quantity": 1,
         "price": 150.0,
         "store": "Silvan",
@@ -24,7 +24,7 @@
         "verified": false
       },
       {
-        "name": "Trælim",
+        "name": "Wood glue",
         "unit": "500 ml",
         "quantity": 1,
         "price": 12.5,
@@ -34,49 +34,49 @@
       }
     ],
     "guide": [
-      "Tegn sengens indvendige mål ud fra den faktiske madras. Undgå mellemrum, hvor hoved, hals eller lemmer kan sidde fast.",
-      "Vælg træ uden splinter, revner eller skarpe kanter. Slib alle flader og hjørner.",
-      "Saml en lav, stiv ramme på et plant gulv. Forbor og brug passende skruer.",
-      "Montér lamellerne jævnt, og kontrollér, at de ikke kan forskubbe sig.",
-      "Planlæg gitter og låge med sikker lukning, uden snore, løse dele eller klemsteder.",
-      "Belastningstest konstruktionen uden barnet. Få sikkerheden vurderet efter gældende krav, før sengen bruges til søvn."
+      "Draw the inside measurements of the bed from the actual mattress. Avoid gaps where a head, neck or limb can get stuck.",
+      "Choose wood without splinters, cracks or sharp edges. Sand all surfaces and corners.",
+      "Assemble a low, rigid frame on a level floor. Pre-drill and use suitable screws.",
+      "Fit the slats evenly and check that they cannot shift.",
+      "Plan the rail and gate with a secure latch and without cords, loose parts or pinch points.",
+      "Load test the bed without the child. Have the safety assessed against current requirements before the bed is used for sleep."
     ],
     "safety": [
-      "Brug ikke sengen til barnets søvn, før konstruktionen er kontrolleret mod gældende sikkerhedskrav for børnesenge.",
-      "Kontrollér madraspasform, åbninger, klemfælder, låge og risiko for at barnet kan klatre ud.",
-      "Ingen løse skruer, snore, beslag eller splinter; kontrollér samlinger jævnligt.",
-      "Stil sengen væk fra vinduer, gardinsnore, radiatorer og møbler barnet kan klatre på."
+      "Do not use the bed for the child to sleep in until it has been checked against current safety requirements for children's beds.",
+      "Check the mattress fit, openings, entrapment points, gate and the risk of the child climbing out.",
+      "No loose screws, cords, fittings or splinters. Check the joints regularly.",
+      "Place the bed away from windows, curtain cords, radiators and furniture the child can climb on."
     ]
   },
   {
     "id": "workbench",
-    "name": "Værkstedsbord",
-    "description": "Værkstedbord til udendørs værksted",
+    "name": "Workbench",
+    "description": "Workbench for an outdoor workshop",
     "warning": "",
     "items": [
       {
-        "name": "Konstruktionstræ til stel",
-        "unit": "stk. à 3 m",
+        "name": "Construction timber for the frame",
+        "unit": "3 m piece",
         "quantity": null,
         "price": 29.25,
         "store": "Jem & Fix",
         "url": "https://www.jemogfix.dk/reglar-47-x-50-x-3000-mm/4110/9052623/",
         "verified": true,
-        "note": "Mængden afhænger af tegningen. Træet skal behandles før udendørs brug."
+        "note": "The quantity depends on the drawing. The timber must be treated before outdoor use."
       },
       {
-        "name": "Vandfast bordplade eller plademateriale",
-        "unit": "plade",
+        "name": "Waterproof worktop or sheet material",
+        "unit": "sheet",
         "quantity": 1,
         "price": 289,
         "store": "Jem & Fix",
         "url": "https://www.jemogfix.dk/krydsfiner-naaletrae-12-mm-122-x-244-cm/4131/9054770/",
         "verified": true,
-        "note": "Pladen er ikke vandfast. Forsegl alle kanter."
+        "note": "The sheet is not waterproof. Seal all edges."
       },
       {
-        "name": "Udendørs træbeskyttelse eller maling",
-        "unit": "dåse à 0,75 L",
+        "name": "Outdoor wood protection or paint",
+        "unit": "0.75 L tin",
         "quantity": 1,
         "price": 134,
         "store": "Harald Nyborg",
@@ -84,38 +84,38 @@
         "verified": true
       },
       {
-        "name": "Skruer til træ",
-        "unit": "pakke à 240 stk.",
+        "name": "Wood screws",
+        "unit": "pack of 240",
         "quantity": 1,
         "price": 45,
         "store": "Harald Nyborg",
         "url": "https://www.harald-nyborg.dk/universalskrue-c4-40-x-40-mm-240-stk",
         "verified": true,
-        "note": "40 mm kan være for kort til stellet."
+        "note": "40 mm may be too short for the frame."
       },
       {
-        "name": "Justerbare fødder eller skridsikre dupper",
-        "unit": "sæt à 4 stk.",
+        "name": "Adjustable feet or non-slip pads",
+        "unit": "set of 4",
         "quantity": 1,
         "price": 30,
         "store": "Harald Nyborg",
         "url": "https://www.harald-nyborg.dk/stilleskruer-til-bordben-4-stk-30-mm",
         "verified": true,
-        "note": "Det er ikke afklaret, om fødderne passer til træben."
+        "note": "It is not yet clear if the feet fit wooden legs."
       }
     ],
     "guide": [
-      "Mål pladsen, og kontrollér, at bordet kan stå uden at blokere døren eller afløbet.",
-      "Tegn stellet med mål. Sørg for mindst fire ben og tværstivere, så bordet ikke vipper.",
-      "Skær træet til med emnet understøttet og fastspændt. Brug øjen- og høreværn.",
-      "Forbor tæt på enderne, saml stellet, og kontrollér vinklerne.",
-      "Fastgør bordplade og opbevaring. Afrund skarpe kanter og beskyt alle snitflader.",
-      "Test bordets stabilitet forsigtigt. Fastgør det ikke til bygningen, og tag hensyn til altanens maksimale belastning."
+      "Measure the space and check that the bench can stand without blocking the door or the drain.",
+      "Draw the frame with measurements. Use at least four legs and cross braces so the bench does not wobble.",
+      "Cut the timber with the workpiece supported and clamped. Wear eye and ear protection.",
+      "Pre-drill near the ends, assemble the frame and check the angles.",
+      "Attach the worktop and storage. Round off sharp edges and protect all cut surfaces.",
+      "Test the stability of the bench carefully. Do not fix it to the building, and respect the balcony's maximum load."
     ],
     "safety": [
-      "Sæt bordet på et plant underlag, og kontrollér at det ikke kan vælte.",
-      "Brug øjen- og høreværn ved savning og slibning; spænd emnet fast.",
-      "Hold fri passage ved dør og afløb. Ingen fastgørelse i facade eller rækværk."
+      "Place the bench on a level surface and check that it cannot tip over.",
+      "Wear eye and ear protection when sawing and sanding. Clamp the workpiece.",
+      "Keep the door and drain clear. Do not fix anything to the facade or railing."
     ]
   }
 ]

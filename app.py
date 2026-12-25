@@ -2,7 +2,7 @@ import json
 
 import streamlit as st
 
-st.set_page_config(page_title="Mit DIY-dashboard", page_icon="🔨")
+st.set_page_config(page_title="My DIY dashboard", page_icon="🔨")
 
 
 # --- Data: read from a file, never changed by a visitor ---
@@ -34,23 +34,22 @@ def checklist(texts, prefix):
     """Shows a list of steps with a progress bar on top."""
     keys = [f"{prefix}-{number}" for number in range(len(texts))]
     finished = [key for key in keys if key in done_keys()]
-    st.progress(len(finished) / len(texts), text=f"{len(finished)} af {len(texts)} klaret")
+    st.progress(len(finished) / len(texts), text=f"{len(finished)} of {len(texts)} done")
     for text, key in zip(texts, keys):
         tick(text, key)
 
 
-def kroner(amount):
-    """Formats 1234.5 the Danish way: 1.234,50 kr."""
-    text = f"{amount:,.2f}"
-    return text.replace(",", " ").replace(".", ",").replace(" ", ".") + " kr."
+def dkk(amount):
+    """Formats 1234.5 as DKK 1,234.50."""
+    return f"DKK {amount:,.2f}"
 
 
 # --- Page ---
-st.title("Mit DIY-dashboard")
-st.write("Vælg et projekt, og kryds varer og trin af undervejs.")
+st.title("My DIY dashboard")
+st.write("Choose a project and tick off items and steps along the way.")
 
 names = [project["name"] for project in projects]
-choice = st.selectbox("Vælg projekt", names)
+choice = st.selectbox("Choose project", names)
 selected = projects[names.index(choice)]
 items = selected["items"]
 
@@ -61,25 +60,25 @@ for number, item in enumerate(items):
     if not bought and item["quantity"] is not None:
         missing += item["quantity"] * item["price"]
 
-overview, shopping, guide, safety = st.tabs(["Overblik", "Indkøb", "Guide", "Sikkerhed"])
+overview, shopping, guide, safety = st.tabs(["Overview", "Shopping", "Guide", "Safety"])
 
 with overview:
     st.write(selected["description"])
     if selected["warning"]:
         st.warning(selected["warning"])
     left, middle, right = st.columns(3)
-    left.metric("Mangler at købe", kroner(missing))
-    middle.metric("Trin i guiden", len(selected["guide"]))
-    right.metric("Sikkerhedstjek", len(selected["safety"]))
+    left.metric("Left to buy", dkk(missing))
+    middle.metric("Guide steps", len(selected["guide"]))
+    right.metric("Safety checks", len(selected["safety"]))
 
 with shopping:
-    st.metric("Mangler at købe", kroner(missing), help="Varer uden fastlagt mængde er ikke med.")
+    st.metric("Left to buy", dkk(missing), help="Items without a fixed quantity are not included.")
     for number, item in enumerate(items):
         tick(item["name"], f"{selected['id']}-item-{number}")
-        amount = "Mængde ikke fastlagt" if item["quantity"] is None else f"{item['quantity']} × {item['unit']}"
-        st.caption(f"{amount} · {kroner(item['price'])} pr. {item['unit']} · [{item['store']}]({item['url']})")
+        amount = "Quantity not fixed" if item["quantity"] is None else f"{item['quantity']} × {item['unit']}"
+        st.caption(f"{amount} · {dkk(item['price'])} per {item['unit']} · [{item['store']}]({item['url']})")
         if item.get("note"):
-            st.caption(f"Bemærk: {item['note']}")
+            st.caption(f"Note: {item['note']}")
 
 with guide:
     checklist(selected["guide"], f"{selected['id']}-guide")
@@ -88,4 +87,4 @@ with safety:
     checklist(selected["safety"], f"{selected['id']}-safety")
 
 st.divider()
-st.caption("Dine krydser gemmes i webadressen. Bogmærk siden for at beholde dem.")
+st.caption("Your ticks are saved in the web address. Bookmark the page to keep them.")

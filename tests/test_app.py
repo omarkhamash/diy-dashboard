@@ -24,11 +24,11 @@ def test_every_project_opens():
 
 def test_buying_an_item_lowers_the_total():
     app = start()
-    assert app.metric[0].value == "218,60 kr."
+    assert app.metric[0].value == "DKK 218.60"
     app.checkbox(key="bed-item-1").check().run()
-    assert app.metric[0].value == "68,60 kr."
+    assert app.metric[0].value == "DKK 68.60"
     app.checkbox(key="bed-item-1").uncheck().run()
-    assert app.metric[0].value == "218,60 kr."
+    assert app.metric[0].value == "DKK 218.60"
 
 
 def test_ticks_do_not_change_the_data_file_or_other_visitors():

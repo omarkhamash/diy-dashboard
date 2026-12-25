@@ -1,0 +1,16 @@
+[theme]
+baseRadius = "medium"
+
+[theme.light]
+primaryColor = "#1f6b4a"
+backgroundColor = "#faf7f1"
+secondaryBackgroundColor = "#efe9dd"
+textColor = "#1f2622"
+borderColor = "#ddd5c5"
+
+[theme.dark]
+primaryColor = "#3f9a70"
+backgroundColor = "#161b18"
+secondaryBackgroundColor = "#212824"
+textColor = "#eef0ec"
+borderColor = "#38423c"

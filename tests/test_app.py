@@ -1,10 +1,20 @@
 """Run with: python -m pytest"""
 import json
+import sys
 from pathlib import Path
+from unittest.mock import patch
 
+import anthropic
+import httpx2
+import pytest
 from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT))
+
+from ai import MODEL, AIError, Project, make_project  # noqa: E402
+from saved import pack, unpack  # noqa: E402
+
 APP = str(ROOT / "app.py")
 
 
@@ -37,3 +47,127 @@ def test_ticks_do_not_change_the_data_file_or_other_visitors():
     first.checkbox(key="bed-guide-0").check().run()
     assert (ROOT / "data.json").read_text(encoding="utf-8") == before
     assert start().checkbox(key="bed-guide-0").value is False
+
+
+# --- AI projects. These tests never call the real AI ---
+SECRETS = {"ANTHROPIC_API_KEY": "test-key", "AI_PASSWORD": "test-password"}
+
+
+def table(name="Table"):
+    item = {"name": "Pine board", "unit": "2 m board", "quantity": 3, "price": 100, "store": "Silvan", "note": ""}
+    return Project(
+        possible=True, message="", name=name, description="A small table", warning="", difficulty="Easy", hours=4,
+        tools=["Saw"], items=[item], cut_list=["4 legs, 45 × 45 × 720 mm"], guide=["Cut", "Join"], safety=["Clamp"],
+    )
+
+
+def start_unlocked():
+    app = AppTest.from_file(APP)
+    app.secrets.update(SECRETS)
+    app.run()
+    app.text_input[0].input("test-password")
+    app.button[0].click().run()
+    assert not app.exception
+    return app
+
+
+def make_table(app):
+    with patch("ai.make_project", return_value=table()):
+        app.text_area[0].input("I want to make a table")
+        app.button[0].click().run()
+    assert not app.exception
+    return app
+
+
+def test_ai_is_off_without_secrets_and_locked_without_password():
+    assert not start().text_area
+    app = AppTest.from_file(APP)
+    app.secrets.update(SECRETS)
+    app.run()
+    assert not app.text_area
+    app.text_input[0].input("wrong")
+    app.button[0].click().run()
+    assert app.error and not app.text_area
+
+
+def test_ai_project_opens_and_survives_a_reload():
+    app = make_table(start_unlocked())
+    assert app.selectbox[0].value == "Table"
+    assert app.metric[0].value == "DKK 300.00"
+    address = dict(app.query_params)
+
+    later = AppTest.from_file(APP)
+    later.secrets.update(SECRETS)
+    for key, value in address.items():
+        later.query_params[key] = value
+    later.run()
+    assert not later.exception
+    assert later.selectbox[0].value == "Table"
+
+
+def test_ai_project_can_be_changed_and_deleted():
+    app = make_table(start_unlocked())
+    with patch("ai.make_project", return_value=table("Long table")) as ask:
+        app.text_input[0].input("Longer")
+        next(b for b in app.button if b.label == "Change it").click().run()
+    assert ask.call_args.args[2].name == "Table"
+    assert app.selectbox[0].value == "Long table"
+    assert "Table" not in app.selectbox[0].options
+    next(b for b in app.button if b.label == "Delete project").click().run()
+    assert not app.exception
+    assert "Long table" not in app.selectbox[0].options
+
+
+def test_ai_error_is_shown():
+    app = start_unlocked()
+    with patch("ai.make_project", side_effect=AIError("Try again")):
+        app.text_area[0].input("A table")
+        app.button[0].click().run()
+    assert app.error[0].value == "Try again"
+
+
+def test_damaged_address_is_ignored():
+    packed = pack("ai123", table())
+    assert unpack(packed) == ("ai123", table())
+    for text in ["", "ai123.", "ai123.%%%", packed[:-9], "bed" + packed]:
+        assert unpack(text) is None
+
+
+def fake_client(answer):
+    """The real SDK, but the network answers with this instead."""
+    seen = []
+
+    def reply(request):
+        seen.append(json.loads(request.content))
+        return httpx2.Response(200, json=answer)
+
+    http = httpx2.Client(transport=httpx2.MockTransport(reply))
+    client = anthropic.Anthropic(api_key="test-key", http_client=http)
+    return patch("ai.anthropic.Anthropic", return_value=client), seen
+
+
+def message(text, stop_reason="end_turn"):
+    return {
+        "id": "msg_1", "type": "message", "role": "assistant", "model": MODEL, "stop_reason": stop_reason,
+        "stop_sequence": None, "content": [{"type": "text", "text": text}] if text else [],
+        "usage": {"input_tokens": 1, "output_tokens": 1},
+    }
+
+
+def test_make_project_reads_the_answer():
+    fake, seen = fake_client(message(table().model_dump_json()))
+    with fake:
+        assert make_project("test-key", "a table") == table()
+    assert seen[0]["model"] == MODEL
+    assert seen[0]["output_config"]["format"]["type"] == "json_schema"
+
+
+@pytest.mark.parametrize("answer", [
+    message("", "refusal"),
+    message('{"possible": tr', "max_tokens"),
+    message(table().model_copy(update={"possible": False, "message": "No"}).model_dump_json()),
+])
+def test_make_project_turns_bad_answers_into_errors(answer):
+    fake, _ = fake_client(answer)
+    with fake, pytest.raises(AIError):
+        make_project("test-key", "a table")

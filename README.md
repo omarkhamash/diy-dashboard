@@ -4,7 +4,7 @@ A Streamlit app that keeps track of building projects at home. The user picks a 
 
 **Live app:** https://diy-dashboard-wbennhqwxveqmpphptvef5.streamlit.app
 
-The app is in Danish. It sleeps when nobody uses it. Click "Yes, get this app back up!" to wake it.
+The app sleeps when nobody uses it. Click "Yes, get this app back up!" to wake it.
 
 ![The guide tab with a progress bar and two finished steps](docs/screenshot.png)
 

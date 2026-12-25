@@ -203,7 +203,7 @@ if users_on and "user" not in st.session_state:
 if users_on and "user" not in st.session_state:
     if st.session_state.get("forget_login"):
         forget_login()
-    st.title("My DIY dashboard")
+    st.title("My DIY dashboard", anchor=False)
     login_page()
     st.stop()
 
@@ -231,9 +231,9 @@ def dkk(amount):
     return f"DKK {amount:,.2f}"
 
 
-def card(key):
-    """The name of a card. look.py makes the finished ones green."""
-    return f"{'carddone' if key in done_keys() else 'card'}-{key}"
+def row(key):
+    """The name of a row in a list. look.py makes the finished ones paler."""
+    return f"{'rowdone' if key in done_keys() else 'row'}-{key}"
 
 
 def checklist(texts, prefix, pictures=None):
@@ -245,7 +245,7 @@ def checklist(texts, prefix, pictures=None):
     finished = [key for key in keys if key in done_keys()]
     st.progress(len(finished) / len(texts), text=f"{len(finished)} of {len(texts)} done")
     for number, (text, key) in enumerate(zip(texts, keys), start=1):
-        with st.container(border=True, key=card(key)):
+        with st.container(border=True, key=row(key)):
             tick(f"{number}. {text}", key)
             if pictures and pictures[number - 1]:
                 drawing, labels = pictures[number - 1]
@@ -287,7 +287,7 @@ def ai_ready():
         return True
     with st.form("unlock", border=False):
         password = st.text_input("Password for HandyAId", type="password")
-        if st.form_submit_button("Unlock HandyAId"):
+        if st.form_submit_button("Unlock HandyAId", type="primary"):
             if hmac.compare_digest(password.encode(), str(secret("AI_PASSWORD")).encode()):
                 st.session_state.unlocked = True
                 st.rerun()
@@ -365,19 +365,17 @@ def add_own_project(name, description, rows, steps, checks):
 
 
 # --- Page ---
-st.title("My DIY dashboard")
-
-if users_on:
-    with st.container(horizontal=True, vertical_alignment="center"):
-        st.caption(f"Logged in as {plain(st.session_state.user['email'])}")
-        st.button("Log out", on_click=log_out)
+with st.container(horizontal=True, vertical_alignment="center"):
+    st.title("My DIY dashboard", anchor=False)
+    if users_on:
+        st.button("Log out", on_click=log_out, help=f"Logged in as {plain(st.session_state.user['email'])}")
 
 if st.session_state.get("problem"):
     st.warning(plain(st.session_state.problem))
 
 with st.container(border=True, key="handyaid"):
-    st.subheader("🤖 HandyAId")
-    st.write("Your AI helper for DIY. Tell HandyAId what you want to make, and it writes the shopping list and a guide with pictures.")
+    st.subheader("HandyAId, your AI helper", anchor=False)
+    st.caption("Say what you want to make. HandyAId writes the shopping list and a guide with pictures.")
     ready = ai_ready()
     if ready:
         with st.form("make", border=False):
@@ -390,7 +388,7 @@ with st.container(border=True, key="handyaid"):
             if st.form_submit_button("Ask HandyAId", type="primary"):
                 ask_ai(wish)
 
-with st.expander("Make a project yourself", icon=":material/edit:"):
+with st.expander("Make a project yourself"):
     own_project_form()
 
 # The visitor's projects get the same shape as the ones from the file.
@@ -405,7 +403,7 @@ if st.session_state.get("project") not in names:
     # A new visit opens the project in the address (?project=...), if there is one.
     in_address = [project["name"] for project in everything if project["id"] == st.query_params.get("project")]
     st.session_state.project = (in_address or names)[0]
-choice = st.selectbox("Choose project", names, key="project")
+choice = st.selectbox("Project", names, key="project")
 selected = everything[names.index(choice)]
 st.query_params["project"] = selected["id"]
 is_mine = selected["id"] in mine
@@ -413,26 +411,25 @@ made_by_ai = is_mine and selected["id"].startswith("ai")
 items = selected["items"]
 
 # An item without a quantity is not part of the total yet.
-missing = 0
+missing = items_left = 0
 for number, item in enumerate(items):
     bought = f"{selected['id']}-item-{number}" in done_keys()
-    if not bought and item["quantity"] is not None:
-        missing += item["quantity"] * item["price"]
+    if not bought:
+        items_left += 1
+        missing += (item["quantity"] or 0) * item["price"]
 
 steps_done = sum(f"{selected['id']}-guide-{n}" in done_keys() for n in range(len(selected["guide"])))
 safety_done = sum(f"{selected['id']}-safety-{n}" in done_keys() for n in range(len(selected["safety"])))
 
-numbers = [
-    ("money", "Left to buy", dkk(missing), "Items without a fixed quantity are not included."),
-    ("steps", "Guide steps", f"{steps_done} of {len(selected['guide'])}", None),
-    ("safety", "Safety checks", f"{safety_done} of {len(selected['safety'])}", None),
-]
-with st.container(horizontal=True):
-    for key, label, value, explanation in numbers:
-        with st.container(key=key, width="stretch"):
-            st.metric(label, value, border=True, help=explanation)
+with st.container(horizontal=True, key="numbers"):
+    with st.container(gap=None):
+        st.metric("Left to buy", dkk(missing), help="The price leaves out items without a fixed quantity.")
+        if items:
+            st.caption(f"{items_left} {'item' if items_left == 1 else 'items'} left" if items_left else "All bought")
+    st.metric("Guide steps", f"{steps_done} of {len(selected['guide'])}")
+    st.metric("Safety checks", f"{safety_done} of {len(selected['safety'])}")
 
-overview, shopping, guide, safety = st.tabs(["📋 Overview", "🛒 Shopping", "🔨 Guide", "🦺 Safety"])
+overview, shopping, guide, safety = st.tabs(["Overview", "Shopping", "Guide", "Safety"])
 
 with overview:
     st.write(plain(selected["description"]))
@@ -447,13 +444,15 @@ with overview:
         next_step = next(
             text for n, text in enumerate(selected["guide"]) if f"{selected['id']}-guide-{n}" not in done_keys()
         )
-        st.info(f"**Next step:** {plain(next_step)}")
+        with st.container(border=True):
+            st.caption("Next step")
+            st.write(plain(next_step))
     else:
         st.success("All steps are done. Nice work!")
 
     for title, key in [("Tools", "tools"), ("Cut list", "cut_list")]:
         if selected.get(key):
-            st.subheader(title)
+            st.subheader(title, anchor=False)
             st.markdown("\n".join(f"- {plain(text)}" for text in selected[key]))
 
     if made_by_ai:
@@ -461,7 +460,7 @@ with overview:
         if ready:
             with st.form("change", clear_on_submit=True):
                 change = st.text_input(
-                    "🤖 Ask HandyAId to change this project", placeholder="Make it 20 cm longer and use oak", max_chars=500
+                    "Ask HandyAId to change this project", placeholder="Make it 20 cm longer and use oak", max_chars=500
                 )
                 st.caption("A changed project starts with no ticks.")
                 if st.form_submit_button("Ask for the change"):
@@ -481,11 +480,11 @@ with shopping:
         st.caption("Prices and stores are estimates. The links search the web for the item.")
     stores = list(dict.fromkeys(item["store"] for item in items))
     for store in stores:
-        st.subheader("Other stores" if store == "Other" else store)
+        st.subheader("Other stores" if store == "Other" else store, anchor=False)
         for number, item in enumerate(items):
             if item["store"] != store:
                 continue
-            with st.container(border=True, key=card(f"{selected['id']}-item-{number}")):
+            with st.container(border=True, key=row(f"{selected['id']}-item-{number}")):
                 tick(item["name"], f"{selected['id']}-item-{number}")
                 link = "Search" if is_mine else "Open in store"
                 st.caption(
@@ -501,7 +500,7 @@ with guide:
         note = "The green parts are the ones you work on in that step."
         if selected.get("example_sizes"):
             note += " The drawings show the idea, not exact measurements, so measure your own project."
-        st.info(note)
+        st.caption(note)
     elif made_by_ai:
         st.caption("This project was made before HandyAId could draw. Ask for a change to get pictures.")
     checklist(selected["guide"], f"{selected['id']}-guide", pictures)

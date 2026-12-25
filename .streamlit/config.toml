@@ -3,14 +3,14 @@ baseRadius = "medium"
 
 [theme.light]
 primaryColor = "#1f6b4a"
-backgroundColor = "#eef1ec"
-secondaryBackgroundColor = "#e2e8e1"
-textColor = "#141a17"
-borderColor = "#c3cbc4"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f5f6f7"
+textColor = "#16181d"
+borderColor = "#d9dde2"
 
 [theme.dark]
-primaryColor = "#3f9a70"
-backgroundColor = "#111613"
-secondaryBackgroundColor = "#212824"
-textColor = "#eef0ec"
-borderColor = "#38423c"
+primaryColor = "#2f7d5b"
+backgroundColor = "#131416"
+secondaryBackgroundColor = "#1d1f22"
+textColor = "#ececee"
+borderColor = "#34383e"

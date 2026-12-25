@@ -142,7 +142,7 @@ def draw(items, new=()):
         )
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 {high * scale + 60:.0f}" width="640"'
-        f' height="{high * scale + 60:.0f}"><rect width="100%" height="100%" rx="10" fill="#fffdf8"/>'
+        f' height="{high * scale + 60:.0f}"><rect width="100%" height="100%" rx="10" fill="#f5f6f7"/>'
         f'<g stroke="{LINE}" stroke-width="1.2" stroke-linejoin="round">{"".join(svg)}</g></svg>'
     )
 

@@ -216,3 +216,19 @@ def test_make_project_turns_bad_answers_into_errors(answer):
     fake, _ = fake_client(answer)
     with fake, pytest.raises(AIError):
         make_project("test-key", "a table")
+
+
+def test_the_number_of_items_left_counts_down():
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20)
+    app.query_params["project"] = "bed"
+    app.run()
+
+    def shown():
+        return [caption.value for caption in app.caption]
+
+    assert "3 items left" in shown()
+    app.checkbox(key="bed-item-0").check().run()
+    app.checkbox(key="bed-item-1").check().run()
+    assert "1 item left" in shown()
+    app.checkbox(key="bed-item-2").check().run()
+    assert "All bought" in shown() and app.metric[0].value == "DKK 0.00"

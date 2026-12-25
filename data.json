@@ -3,7 +3,7 @@
     "id": "bed",
     "name": "Gulvseng",
     "description": "Gulvseng med tremmer til 120×200 madras",
-    "warning": "Vigtig sikkerhed: En hjemmelavet gulvseng med gitter og låge kan skabe klemning, fastklemning og fald. Brug ikke til søvn, før en fagperson har vurderet den efter relevante krav for børnesenge. Et gitter eller en låge gør ikke automatisk sengen sikker.",
+    "warning": "",
     "items": [
       {
         "name": "Skruer",

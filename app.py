@@ -8,6 +8,7 @@ from urllib.parse import quote_plus
 import streamlit as st
 
 from ai import AIError, make_project
+from pictures import finished, guide_pictures
 from saved import MAX_ADDRESS, pack, unpack
 
 st.set_page_config(page_title="My DIY dashboard", page_icon="🔨")
@@ -97,14 +98,18 @@ def dkk(amount):
     return f"DKK {amount:,.2f}"
 
 
-def checklist(texts, prefix):
-    """Shows a list of steps with a progress bar on top."""
+def checklist(texts, prefix, pictures=None):
+    """Shows a list of steps with a progress bar on top, and a picture under each step that has one."""
     keys = [f"{prefix}-{number}" for number in range(len(texts))]
     finished = [key for key in keys if key in done_keys()]
     st.progress(len(finished) / len(texts), text=f"{len(finished)} of {len(texts)} done")
     for number, (text, key) in enumerate(zip(texts, keys), start=1):
         with st.container(border=True):
             tick(f"{number}. {text}", key)
+            if pictures and pictures[number - 1]:
+                drawing, labels = pictures[number - 1]
+                st.image(drawing, width="stretch")
+                st.caption("  \n".join(plain(label) for label in labels))
 
 
 def amount_text(item):
@@ -142,13 +147,13 @@ def secret(name):
 def ai_ready():
     """True when the AI can be used. Otherwise shows what is missing."""
     if not (secret("ANTHROPIC_API_KEY") and secret("AI_PASSWORD")):
-        st.caption("The AI is not switched on yet. The README explains how.")
+        st.caption("HandyAId, the AI helper, is not switched on yet. The README explains how.")
         return False
     if st.session_state.get("unlocked"):
         return True
     with st.form("unlock", border=False):
-        password = st.text_input("Password to use the AI", type="password")
-        if st.form_submit_button("Unlock the AI"):
+        password = st.text_input("Password for HandyAId", type="password")
+        if st.form_submit_button("Unlock HandyAId"):
             if hmac.compare_digest(password.encode(), str(secret("AI_PASSWORD")).encode()):
                 st.session_state.unlocked = True
                 st.rerun()
@@ -163,7 +168,7 @@ def ask_ai(wish, project_id=None):
         st.warning("Write what you want first.")
         return
     try:
-        with st.spinner("The AI is planning your project. This can take a minute…"):
+        with st.spinner("HandyAId is planning and drawing your project. This can take a few minutes…"):
             project = make_project(secret("ANTHROPIC_API_KEY"), wish.strip(), mine.get(project_id))
     except AIError as error:
         st.error(plain(str(error)))
@@ -174,11 +179,10 @@ def ask_ai(wish, project_id=None):
 
 # --- Page ---
 st.title("My DIY dashboard")
-st.write("Plan it, buy it, build it.")
 
 with st.container(border=True):
-    st.subheader("🤖 AI project maker")
-    st.write("Tell the AI what you want to make. It writes the guide, shopping list and safety checks for you.")
+    st.subheader("🤖 HandyAId")
+    st.write("Your AI helper for DIY. Tell HandyAId what you want to make, and it writes the shopping list and a guide with pictures.")
     ready = ai_ready()
     if ready:
         with st.form("make", border=False):
@@ -188,14 +192,14 @@ with st.container(border=True):
                 max_chars=1000,
                 height=90,
             )
-            if st.form_submit_button("Ask the AI", type="primary"):
+            if st.form_submit_button("Ask HandyAId", type="primary"):
                 ask_ai(wish)
 
 if st.session_state.get("unsaved"):
     st.warning(
         "No room in the web address for: "
         + plain(", ".join(st.session_state.unsaved))
-        + ". Download it, or delete another AI project, before you close the page."
+        + ". Download it, or delete another HandyAId project, before you close the page."
     )
 
 # AI projects get the same shape as the ones from the file.
@@ -236,6 +240,8 @@ with overview:
         st.warning(plain(selected["warning"]))
     if made_by_ai:
         st.caption(f"{selected['difficulty']} · about {selected['hours']:g} hours")
+    if drawing := finished(selected):
+        st.image(drawing, width="stretch")
 
     if steps_done < len(selected["guide"]):
         next_step = next(
@@ -255,7 +261,7 @@ with overview:
         if ready:
             with st.form("change", clear_on_submit=True):
                 change = st.text_input(
-                    "🤖 Ask the AI to change this project", placeholder="Make it 20 cm longer and use oak", max_chars=500
+                    "🤖 Ask HandyAId to change this project", placeholder="Make it 20 cm longer and use oak", max_chars=500
                 )
                 st.caption("A changed project starts with no ticks.")
                 if st.form_submit_button("Ask for the change"):
@@ -288,10 +294,13 @@ with shopping:
                     st.caption(f"Note: {plain(item['note'])}")
 
 with guide:
-    checklist(selected["guide"], f"{selected['id']}-guide")
+    pictures = guide_pictures(selected)
+    if any(pictures):
+        st.caption("The green parts are the ones you work on in that step. Drawings are simplified.")
+    checklist(selected["guide"], f"{selected['id']}-guide", pictures)
 
 with safety:
     checklist(selected["safety"], f"{selected['id']}-safety")
 
 st.divider()
-st.caption("Your ticks and AI projects are saved in the web address. Bookmark the page to keep them.")
+st.caption("Your ticks and HandyAId projects are saved in the web address. Bookmark the page to keep them.")

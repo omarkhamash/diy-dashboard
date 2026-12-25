@@ -1,8 +1,11 @@
 """Run with: python -m pytest"""
+import base64
 import json
 import sys
+import zlib
 from pathlib import Path
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 import anthropic
 import httpx2
@@ -13,6 +16,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
 from ai import MODEL, AIError, Project, make_project  # noqa: E402
+from pictures import back_to_front, boxes, guide_pictures  # noqa: E402
 from saved import pack, unpack  # noqa: E402
 
 APP = str(ROOT / "app.py")
@@ -55,7 +59,15 @@ SECRETS = {"ANTHROPIC_API_KEY": "test-key", "AI_PASSWORD": "test-password"}
 
 def table(name="Table"):
     item = {"name": "Pine board", "unit": "2 m board", "quantity": 3, "price": 100, "store": "Silvan", "note": ""}
+    size = {"y": 0, "width": 45, "depth": 600, "round": False}
+    parts = [
+        {"id": "a", "name": "Leg", "x": 0, "z": 0, "height": 700, **size},
+        {"id": "b", "name": "Leg", "x": 955, "z": 0, "height": 700, **size},
+        {"id": "c", "name": "Top", "x": 0, "z": 700, "height": 28, **size, "width": 1000},
+    ]
+    pictures = [{"action": "work", "parts": ["a", "b", "c"]}, {"action": "join", "parts": ["a", "b", "c"]}]
     return Project(
+        parts=parts, pictures=pictures,
         possible=True, message="", name=name, description="A small table", warning="", difficulty="Easy", hours=4,
         tools=["Saw"], items=[item], cut_list=["4 legs, 45 × 45 × 720 mm"], guide=["Cut", "Join"], safety=["Clamp"],
     )
@@ -131,6 +143,30 @@ def test_damaged_address_is_ignored():
     assert unpack(packed) == ("ai123", table())
     for text in ["", "ai123.", "ai123.%%%", packed[:-9], "bed" + packed]:
         assert unpack(text) is None
+
+
+def test_projects_saved_before_pictures_still_open():
+    old = table().model_dump_json(exclude={"parts", "pictures"})
+    data = base64.urlsafe_b64encode(zlib.compress(old.encode())).decode().rstrip("=")
+    _, project = unpack(f"ai123.{data}")
+    assert project.name == "Table" and project.parts == []
+
+
+def test_each_guide_step_gets_a_picture():
+    project = table().model_dump()
+    loose, joined = guide_pictures(project)
+    assert loose[1] == joined[1] == ["A: 2 × Leg, 45 × 600 × 700 mm", "B: 1 × Top, 28 × 600 × 1000 mm"]
+    for drawing, _ in (loose, joined):
+        ElementTree.fromstring(drawing)
+    assert back_to_front(boxes(project["parts"]))[-1].id == "c"
+
+
+def test_strange_pictures_do_not_break_the_guide():
+    project = table().model_dump()
+    project["pictures"] = [{"action": "join", "parts": ["nothing"]}]
+    assert guide_pictures(project) == [None, None]
+    project["parts"][0]["width"] = 0
+    assert len(boxes(project["parts"])) == 2
 
 
 def fake_client(answer):

@@ -1,6 +1,7 @@
 """Packs AI projects into short text, so they can live in the web address."""
 import base64
 import binascii
+import json
 import zlib
 
 from pydantic import ValidationError
@@ -23,7 +24,9 @@ def unpack(text):
         return None
     try:
         packed = base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
-        project = Project.model_validate_json(zlib.decompressobj().decompress(packed, MAX_UNPACKED))
-    except (binascii.Error, zlib.error, ValidationError, ValueError):
+        data = json.loads(zlib.decompressobj().decompress(packed, MAX_UNPACKED))
+        # Projects saved before the guide had pictures.
+        project = Project.model_validate({"parts": [], "pictures": [], **data})
+    except (binascii.Error, zlib.error, ValidationError, ValueError, TypeError):
         return None
     return project_id, project

@@ -17,6 +17,8 @@ You get a wish, or an existing project and a change to make to it. Return the fu
 - tools: what the builder needs to have. Tools are not part of the items.
 - cut_list: one line per kind of part, with count and measurements in mm. Leave it empty if nothing is cut.
 - guide: 6 to 12 steps in order. Each step says exactly what to do, with measurements, screw sizes and drying times where they matter.
+- parts: every piece of the finished project as a box, used to draw the guide pictures. Whole mm. x goes right, y goes towards the viewer, z goes up from the floor at 0, and x, y, z is the corner with the lowest numbers. width is along x, depth along y and height along z. Boxes touch but never overlap. Sizes match the cut list. Give each piece a short unique id, and give equal pieces the same name. Set round to true only for an upright cylinder. Use at most 40 parts and leave out screws and other small things. For a repair or decoration, draw the main things involved as simple boxes.
+- pictures: exactly one for each guide step, in the same order. parts holds the ids of the pieces that step works on. Use the action join when pieces are put in their final place, so the drawing grows step by step, and work for everything else, such as measuring, cutting, drilling, sanding and painting. Every piece is joined in exactly one step.
 - safety: 3 to 6 checks that fit this project, not general advice.
 - warning: the one serious risk to know before starting, such as load, children's use or work that needs an authorised professional. Leave it empty if there is none.
 - If the wish is not something to build, repair or decorate, or is not safe to do yourself, set possible to false, explain why in message in one or two sentences, and leave the other fields empty."""
@@ -31,6 +33,23 @@ class Item(BaseModel):
     note: str
 
 
+class Part(BaseModel):
+    id: str
+    name: str
+    x: int
+    y: int
+    z: int
+    width: int
+    depth: int
+    height: int
+    round: bool
+
+
+class Picture(BaseModel):
+    action: Literal["join", "work"]
+    parts: list[str]
+
+
 class Project(BaseModel):
     possible: bool
     message: str
@@ -43,6 +62,8 @@ class Project(BaseModel):
     items: list[Item]
     cut_list: list[str]
     guide: list[str]
+    parts: list[Part]
+    pictures: list[Picture]
     safety: list[str]
 
 
@@ -57,7 +78,7 @@ def make_project(api_key, wish, current=None):
     else:
         question = f"My project:\n{current.model_dump_json()}\n\nChange this: {wish}"
 
-    client = anthropic.Anthropic(api_key=api_key, timeout=180, max_retries=1)
+    client = anthropic.Anthropic(api_key=api_key, timeout=300, max_retries=1)
     try:
         answer = client.beta.messages.parse(
             model=MODEL,
@@ -73,21 +94,21 @@ def make_project(api_key, wish, current=None):
     except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as error:
         raise AIError("The API key does not work. Check it in the app's secrets.") from error
     except anthropic.RateLimitError as error:
-        raise AIError("The AI is busy. Wait a minute and try again.") from error
+        raise AIError("HandyAId is busy. Wait a minute and try again.") from error
     except anthropic.APIStatusError as error:
         if "credit balance" in str(error):
             raise AIError("The Claude account has no credits left.") from error
-        raise AIError("The AI could not answer right now. Try again in a moment.") from error
+        raise AIError("HandyAId could not answer right now. Try again in a moment.") from error
     except anthropic.APIConnectionError as error:
-        raise AIError("Could not reach the AI, or it took too long. Try again.") from error
+        raise AIError("Could not reach HandyAId, or it took too long. Try again.") from error
     except (ValidationError, ValueError) as error:
-        raise AIError("The AI gave an incomplete answer. Try again.") from error
+        raise AIError("HandyAId gave an incomplete answer. Try again.") from error
 
     project = answer.parsed_output
     if answer.stop_reason != "end_turn" or project is None:
-        raise AIError("The AI did not finish the project. Try again or describe it differently.")
+        raise AIError("HandyAId did not finish the project. Try again or describe it differently.")
     if not project.possible:
-        raise AIError(project.message or "The AI could not make a project out of that.")
+        raise AIError(project.message or "HandyAId could not make a project out of that.")
     if not (project.name.strip() and project.items and project.guide and project.safety):
-        raise AIError("The AI gave an incomplete answer. Try again.")
+        raise AIError("HandyAId gave an incomplete answer. Try again.")
     return project

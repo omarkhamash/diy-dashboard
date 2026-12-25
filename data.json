@@ -1,7 +1,9 @@
 [
   {
+    "id": "bed",
     "name": "Gulvseng",
     "description": "Gulvseng med tremmer til 120×200 madras",
+    "warning": "Vigtig sikkerhed: En hjemmelavet gulvseng med gitter og låge kan skabe klemning, fastklemning og fald. Brug ikke til søvn, før en fagperson har vurderet den efter relevante krav for børnesenge. Et gitter eller en låge gør ikke automatisk sengen sikker.",
     "items": [
       {
         "name": "Skruer",
@@ -10,8 +12,7 @@
         "price": 28.05,
         "store": "Bauhaus",
         "url": "https://www.bauhaus.dk/skruer",
-        "verified": false,
-        "bought": false
+        "verified": false
       },
       {
         "name": "Maling",
@@ -20,8 +21,7 @@
         "price": 150.0,
         "store": "Silvan",
         "url": "https://www.silvan.dk/maling",
-        "verified": false,
-        "bought": false
+        "verified": false
       },
       {
         "name": "Trælim",
@@ -30,14 +30,92 @@
         "price": 12.5,
         "store": "Harald Nyborg",
         "url": "https://www.harald-nyborg.dk/traelim",
-        "verified": false,
-        "bought": false
+        "verified": false
       }
+    ],
+    "guide": [
+      "Tegn sengens indvendige mål ud fra den faktiske madras. Undgå mellemrum, hvor hoved, hals eller lemmer kan sidde fast.",
+      "Vælg træ uden splinter, revner eller skarpe kanter. Slib alle flader og hjørner.",
+      "Saml en lav, stiv ramme på et plant gulv. Forbor og brug passende skruer.",
+      "Montér lamellerne jævnt, og kontrollér, at de ikke kan forskubbe sig.",
+      "Planlæg gitter og låge med sikker lukning, uden snore, løse dele eller klemsteder.",
+      "Belastningstest konstruktionen uden barnet. Få sikkerheden vurderet efter gældende krav, før sengen bruges til søvn."
+    ],
+    "safety": [
+      "Brug ikke sengen til barnets søvn, før konstruktionen er kontrolleret mod gældende sikkerhedskrav for børnesenge.",
+      "Kontrollér madraspasform, åbninger, klemfælder, låge og risiko for at barnet kan klatre ud.",
+      "Ingen løse skruer, snore, beslag eller splinter; kontrollér samlinger jævnligt.",
+      "Stil sengen væk fra vinduer, gardinsnore, radiatorer og møbler barnet kan klatre på."
     ]
   },
   {
+    "id": "workbench",
     "name": "Værkstedsbord",
     "description": "Værkstedbord til udendørs værksted",
-    "items": []
+    "warning": "",
+    "items": [
+      {
+        "name": "Konstruktionstræ til stel",
+        "unit": "stk. à 3 m",
+        "quantity": null,
+        "price": 29.25,
+        "store": "Jem & Fix",
+        "url": "https://www.jemogfix.dk/reglar-47-x-50-x-3000-mm/4110/9052623/",
+        "verified": true,
+        "note": "Mængden afhænger af tegningen. Træet skal behandles før udendørs brug."
+      },
+      {
+        "name": "Vandfast bordplade eller plademateriale",
+        "unit": "plade",
+        "quantity": 1,
+        "price": 289,
+        "store": "Jem & Fix",
+        "url": "https://www.jemogfix.dk/krydsfiner-naaletrae-12-mm-122-x-244-cm/4131/9054770/",
+        "verified": true,
+        "note": "Pladen er ikke vandfast. Forsegl alle kanter."
+      },
+      {
+        "name": "Udendørs træbeskyttelse eller maling",
+        "unit": "dåse à 0,75 L",
+        "quantity": 1,
+        "price": 134,
+        "store": "Harald Nyborg",
+        "url": "https://www.harald-nyborg.dk/faxe-aedeltraesolie-075-liter-natur",
+        "verified": true
+      },
+      {
+        "name": "Skruer til træ",
+        "unit": "pakke à 240 stk.",
+        "quantity": 1,
+        "price": 45,
+        "store": "Harald Nyborg",
+        "url": "https://www.harald-nyborg.dk/universalskrue-c4-40-x-40-mm-240-stk",
+        "verified": true,
+        "note": "40 mm kan være for kort til stellet."
+      },
+      {
+        "name": "Justerbare fødder eller skridsikre dupper",
+        "unit": "sæt à 4 stk.",
+        "quantity": 1,
+        "price": 30,
+        "store": "Harald Nyborg",
+        "url": "https://www.harald-nyborg.dk/stilleskruer-til-bordben-4-stk-30-mm",
+        "verified": true,
+        "note": "Det er ikke afklaret, om fødderne passer til træben."
+      }
+    ],
+    "guide": [
+      "Mål pladsen, og kontrollér, at bordet kan stå uden at blokere døren eller afløbet.",
+      "Tegn stellet med mål. Sørg for mindst fire ben og tværstivere, så bordet ikke vipper.",
+      "Skær træet til med emnet understøttet og fastspændt. Brug øjen- og høreværn.",
+      "Forbor tæt på enderne, saml stellet, og kontrollér vinklerne.",
+      "Fastgør bordplade og opbevaring. Afrund skarpe kanter og beskyt alle snitflader.",
+      "Test bordets stabilitet forsigtigt. Fastgør det ikke til bygningen, og tag hensyn til altanens maksimale belastning."
+    ],
+    "safety": [
+      "Sæt bordet på et plant underlag, og kontrollér at det ikke kan vælte.",
+      "Brug øjen- og høreværn ved savning og slibning; spænd emnet fast.",
+      "Hold fri passage ved dør og afløb. Ingen fastgørelse i facade eller rækværk."
+    ]
   }
 ]
